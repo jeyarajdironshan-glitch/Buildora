@@ -15,7 +15,8 @@
     "test": "vitest run"
   },
   "overrides": {
-    "rolldown": "1.2.1"
+    "rolldown": "1.2.1",
+    "@babel/core": "7.29.19"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.109",
