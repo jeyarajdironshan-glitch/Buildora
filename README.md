@@ -1,11 +1,46 @@
-<div align="center">
+# Buildora — Architectural Floor Plan & 3D Studio
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Buildora is a full-stack architectural floor plan, apartment planning, structural compliance, and interactive 3D studio built with React, TanStack Start, Nitro, Three.js, and Tailwind CSS.
 
-  <h1>Built with AI Studio</h2>
+## Local Development
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+```sh
+npm install --legacy-peer-deps
+npm run dev
+```
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+Open `http://localhost:3000`.
 
-</div>
+## Publish to Vercel via GitHub
+
+### 1. Push this project to GitHub
+
+```sh
+git init
+git add .
+git commit -m "Initial commit"
+git branch -M main
+git remote add origin https://github.com/<your-username>/<your-repo>.git
+git push -u origin main
+```
+
+### 2. Option A — Deploy directly in Vercel (Recommended)
+
+1. Go to [vercel.com/new](https://vercel.com/new) and import your GitHub repository.
+2. Vercel automatically reads `vercel.json` and builds using Nitro's Vercel preset (`NITRO_PRESET=vercel npm run build`).
+3. Add your environment variables in **Project Settings -> Environment Variables** (see `.env.example` for the full list):
+   - `GEMINI_API_KEY` (if using Gemini features)
+   - `AUTH_SESSION_SECRET` (random secret string for session cookies)
+   - `VITE_GOOGLE_MAPS_API_KEY` (if using site map lookup)
+   - `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (if using Supabase backend)
+4. Click **Deploy**. Every future `git push` to `main` automatically deploys to production.
+
+### 3. Option B — Deploy via GitHub Actions
+
+`.github/workflows/deploy-vercel.yml` runs TypeScript checks, unit tests, and deploys automatically on every push or pull request to `main`.
+
+To enable automated deploys in GitHub Actions, add these three secrets under **GitHub Repo -> Settings -> Secrets and variables -> Actions**:
+
+- `VERCEL_TOKEN` (from Vercel Account Settings -> Tokens)
+- `VERCEL_ORG_ID` (from Vercel Team/Account Settings or `.vercel/project.json` after running `vercel link`)
+- `VERCEL_PROJECT_ID` (from Vercel Project Settings or `.vercel/project.json` after running `vercel link`)
