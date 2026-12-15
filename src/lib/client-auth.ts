@@ -11,6 +11,7 @@ export interface AuthUserSummary {
 
 export interface LocalAuthResponse {
   ok: boolean;
+  isNew?: boolean;
   errorKey?: string;
   user?: {
     uid: string;
@@ -151,7 +152,9 @@ export async function postLocalAuth(payload: Record<string, unknown>): Promise<L
   });
   const body = (await res.json().catch(() => ({ ok: false, errorKey: "err_generic" }))) as LocalAuthResponse;
   if (body.ok && body.user && body.token) {
-    if (auth.currentUser) {
+    const keepFirebaseUser =
+      payload.action === "sync-firebase-oauth" && auth.currentUser?.uid === body.user.uid;
+    if (auth.currentUser && !keepFirebaseUser) {
       await firebaseSignOut(auth).catch(() => {});
     }
     setLocalAuthSession(body.user, body.token);

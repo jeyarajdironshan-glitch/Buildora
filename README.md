@@ -29,11 +29,14 @@ git push -u origin main
 1. Go to [vercel.com/new](https://vercel.com/new) and import your GitHub repository.
 2. Vercel automatically reads `vercel.json` and builds using Nitro's Vercel preset (`NITRO_PRESET=vercel npm run build`).
 3. Add your environment variables in **Project Settings -> Environment Variables** (see `.env.example` for the full list):
+   - `DATABASE_URL` (or `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME`) — required for user profiles and projects
+   - `AUTH_SESSION_SECRET` (random 32+ character string for signed auth cookies)
    - `GEMINI_API_KEY` (if using Gemini features)
-   - `AUTH_SESSION_SECRET` (random secret string for session cookies)
    - `VITE_GOOGLE_MAPS_API_KEY` (if using site map lookup)
-   - `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (if using Supabase backend)
-4. Click **Deploy**. Every future `git push` to `main` automatically deploys to production.
+4. Enable **Google Sign-In on your Vercel domain**:
+   - Open [Firebase Console](https://console.firebase.google.com/) for project `impressive-chemist-cq7xb` → **Authentication** → **Settings** → **Authorized domains**.
+   - Click **Add domain** and add your deployed Vercel domain (e.g. `your-app.vercel.app`, and any custom domain).
+5. Click **Deploy**. Every future `git push` to `main` automatically deploys to production.
 
 ### 3. Option B — Deploy via GitHub Actions
 

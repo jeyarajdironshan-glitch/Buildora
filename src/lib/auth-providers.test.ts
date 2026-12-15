@@ -17,10 +17,15 @@ describe("OAuth provider error mapping", () => {
     expect(mapOAuthPopupError("google", { code: "auth/operation-not-allowed" })).toBe("err_google_provider_disabled");
   });
 
-  it("maps credential collision and generic failures", () => {
+  it("maps credential collision, domain/popup restrictions, and generic failures", () => {
     expect(mapOAuthPopupError("apple", { code: "auth/account-exists-with-different-credential" })).toBe(
       "err_account_exists_different_provider",
     );
+    expect(mapOAuthPopupError("google", { code: "auth/unauthorized-domain" })).toBe(
+      "err_oauth_unauthorized_domain",
+    );
+    expect(mapOAuthPopupError("google", { code: "auth/popup-blocked" })).toBe("err_oauth_popup_blocked");
+    expect(mapOAuthPopupError("google", { code: "auth/network-request-failed" })).toBe("err_oauth_network");
     expect(mapOAuthPopupError("apple", new Error("network"))).toBe("apple_auth_failed");
     expect(mapOAuthPopupError("google", new Error("network"))).toBe("google_auth_failed");
   });

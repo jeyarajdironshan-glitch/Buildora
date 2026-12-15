@@ -60,5 +60,14 @@ export function mapOAuthPopupError(provider: OAuthProviderKind, err: unknown): M
   if (code === "auth/account-exists-with-different-credential") {
     return "err_account_exists_different_provider";
   }
+  if (code === "auth/unauthorized-domain") {
+    return "err_oauth_unauthorized_domain";
+  }
+  if (code === "auth/popup-blocked" || code === "auth/web-storage-unsupported") {
+    return "err_oauth_popup_blocked";
+  }
+  if (code === "auth/network-request-failed") {
+    return "err_oauth_network";
+  }
   return provider === "apple" ? "apple_auth_failed" : "google_auth_failed";
 }

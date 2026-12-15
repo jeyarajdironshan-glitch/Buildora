@@ -1,12 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   createUserWithEmailAndPassword,
+  getRedirectResult,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
+  type User as FirebaseUser,
 } from "firebase/auth";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
@@ -33,13 +35,18 @@ import {
   sendFirebasePasswordReset,
 } from "@/lib/firebase-reset";
 import {
+  clearPendingGoogleAuth,
+  isEmbeddedFrame,
+  readPendingGoogleAuth,
+  savePendingGoogleAuth,
+} from "@/lib/google-auth";
+import {
   getCurrentAuthUser,
   postLocalAuth,
   signOutEverywhere,
   subscribeAuthState,
   type AuthUserSummary,
 } from "@/lib/client-auth";
-import { syncAccountProfile } from "@/lib/db.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -88,7 +95,6 @@ function AuthPage() {
   const [resetSentTo, setResetSentTo] = useState<string | null>(null);
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const syncProfile = useServerFn(syncAccountProfile);
 
   const set = (k: string) => (e: { target: { value: string } }) => setF((prev) => ({ ...prev, [k]: e.target.value }));
   const language = LANGS.find((l) => l.code === lang)?.profile ?? "English";
@@ -277,45 +283,118 @@ function AuthPage() {
     }
   };
 
+  const completeFirebaseOAuth = async (
+    fbUser: FirebaseUser,
+    opts: { kind: Kind; language?: string; district?: string; full_name?: string; phone?: string },
+  ) => {
+    try {
+      const idToken = await fbUser.getIdToken(true);
+      const res = await postLocalAuth({
+        action: "sync-firebase-oauth",
+        idToken,
+        kind: opts.kind,
+        language: opts.language,
+        district: opts.district,
+        full_name: opts.full_name || fbUser.displayName || undefined,
+        phone: opts.phone || undefined,
+      });
+
+      if (!res.ok) {
+        await signOut(auth).catch(() => {});
+        toast.error(t((res.errorKey as MsgKey) || "err_oauth_server_sync"));
+        return;
+      }
+
+      if (res.isNew) {
+        notifyAuthSuccess({ kind: "register", identifier: fbUser.email }, t);
+      } else {
+        notifyAuthSuccess({ kind: "signin", identifier: fbUser.email || fbUser.displayName }, t);
+      }
+      await qc.invalidateQueries();
+      navigate({ to: "/dashboard" });
+    } catch (syncErr) {
+      console.error("OAuth profile sync failed:", syncErr);
+      await signOut(auth).catch(() => {});
+      toast.error(t("err_oauth_server_sync"));
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    void getRedirectResult(auth)
+      .then(async (result) => {
+        if (!active || !result?.user) return;
+        const pending = readPendingGoogleAuth();
+        clearPendingGoogleAuth();
+        setOauthBusy("google");
+        try {
+          await completeFirebaseOAuth(result.user, {
+            kind: pending?.kind ?? "customer",
+            language: pending?.language ?? language,
+            district: pending?.district,
+          });
+        } finally {
+          if (active) setOauthBusy(null);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        const code = extractFirebaseErrorCode(err);
+        if (!code || code === "auth/no-auth-event") return;
+        const errKey = mapOAuthPopupError("google", err);
+        if (!errKey) return;
+        if (errKey === "err_oauth_unauthorized_domain") {
+          const domain = typeof window !== "undefined" ? window.location.hostname : "";
+          toast.error(t("err_oauth_unauthorized_domain", { domain }));
+        } else {
+          toast.error(t(errKey));
+        }
+      });
+    return () => {
+      active = false;
+    };
+    // Run once on mount to complete any pending OAuth redirect flow
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const signInWithProvider = async (providerKind: OAuthProviderKind) => {
     if (!allowsSocialLogin(kind) || oauthBusy || busy) return;
     setOauthBusy(providerKind);
     try {
       const provider = providerKind === "apple" ? appleAuthProvider : googleAuthProvider;
-      const cred = await signInWithPopup(auth, provider);
-      await cred.user.getIdToken(true);
-
-      const res = await syncProfile({
-        data: {
-          kind,
-          mode: mode === "signup" ? "signup" : "signin",
-          language,
-          district: kind === "company" ? f.address?.trim() || undefined : f.district || undefined,
-          full_name: f.full_name?.trim() || cred.user.displayName || undefined,
-          phone: f.phone?.trim() || undefined,
-          company_name: kind === "company" ? f.company_name?.trim() || undefined : undefined,
-          registration_number: kind === "company" ? f.registration_number?.trim() || undefined : undefined,
-          service_districts: kind === "company" && districts.length ? districts : undefined,
-        },
-      });
-
-      if (!res.ok) {
-        await signOut(auth);
-        toast.error(t(res.errorKey));
+      let fbUser: FirebaseUser;
+      try {
+        const cred = await signInWithPopup(auth, provider);
+        fbUser = cred.user;
+      } catch (popupErr) {
+        const code = extractFirebaseErrorCode(popupErr);
+        if ((code === "auth/popup-blocked" || code === "auth/web-storage-unsupported") && !isEmbeddedFrame()) {
+          savePendingGoogleAuth({
+            kind,
+            language,
+            district: f.district || undefined,
+          });
+          await signInWithRedirect(auth, provider);
+          return;
+        }
+        const errKey = mapOAuthPopupError(providerKind, popupErr);
+        if (!errKey) return;
+        if (errKey === "err_oauth_unauthorized_domain") {
+          const domain = typeof window !== "undefined" ? window.location.hostname : "";
+          toast.error(t("err_oauth_unauthorized_domain", { domain }));
+        } else {
+          toast.error(t(errKey));
+        }
         return;
       }
 
-      if (res.isNew) {
-        notifyAuthSuccess({ kind: "register", identifier: cred.user.email }, t);
-      } else {
-        notifyAuthSuccess({ kind: "signin", identifier: cred.user.email || cred.user.displayName }, t);
-      }
-      await qc.invalidateQueries();
-      navigate({ to: "/dashboard" });
-    } catch (err) {
-      const errKey = mapOAuthPopupError(providerKind, err);
-      if (!errKey) return;
-      toast.error(t(errKey));
+      await completeFirebaseOAuth(fbUser, {
+        kind,
+        language,
+        district: f.district || undefined,
+        full_name: f.full_name?.trim() || fbUser.displayName || undefined,
+        phone: f.phone?.trim() || undefined,
+      });
     } finally {
       setOauthBusy(null);
     }

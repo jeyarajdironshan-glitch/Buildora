@@ -54,6 +54,16 @@ const SyncFirebasePasswordSchema = z.object({
   kind: z.enum(["customer", "company"]).optional(),
 });
 
+const SyncFirebaseOAuthSchema = z.object({
+  action: z.literal("sync-firebase-oauth"),
+  idToken: z.string().min(10).max(4096),
+  kind: z.enum(["customer", "company"]).default("customer"),
+  language: z.string().max(40).optional(),
+  district: z.string().max(300).optional(),
+  full_name: z.string().trim().max(150).optional(),
+  phone: z.string().trim().max(40).optional(),
+});
+
 const SignOutSchema = z.object({
   action: z.literal("signout"),
 });
@@ -62,6 +72,7 @@ const AuthMutationSchema = z.discriminatedUnion("action", [
   SignUpSchema,
   SignInSchema,
   SyncFirebasePasswordSchema,
+  SyncFirebaseOAuthSchema,
   SignOutSchema,
 ]);
 
@@ -155,6 +166,143 @@ export const Route = createFileRoute("/api/auth")({
 
         if (data.action === "signout") {
           return jsonResponse(200, { ok: true }, buildClearSessionCookieHeader());
+        }
+
+        if (data.action === "sync-firebase-oauth") {
+          if (data.kind === "company") {
+            return jsonResponse(403, { ok: false, errorKey: "err_company_must_register_details" });
+          }
+
+          const verified = await verifyAnyAuthToken(data.idToken);
+          if (!verified || verified.provider !== "firebase") {
+            return jsonResponse(401, { ok: false, errorKey: "err_oauth_server_sync" });
+          }
+
+          try {
+            const email = verified.email ? normalizeEmail(verified.email) : "";
+            let [profile] = await db
+              .select()
+              .from(profiles)
+              .where(eq(profiles.id, verified.userId))
+              .limit(1);
+
+            if (!profile && email) {
+              [profile] = await db
+                .select()
+                .from(profiles)
+                .where(sql`lower(${profiles.email}) = ${email}`)
+                .limit(1);
+            }
+
+            if (!profile) {
+              const appId = await generateUniqueAppId();
+              const displayName =
+                data.full_name || verified.name || (email ? email.split("@")[0] : "") || "Buildora User";
+              await db
+                .insert(profiles)
+                .values({
+                  id: verified.userId,
+                  app_id: appId,
+                  email: email || null,
+                  full_name: displayName,
+                  phone: data.phone || null,
+                  district: data.district || null,
+                  language: data.language || "English",
+                  verified: false,
+                  verification_status: "none",
+                })
+                .onConflictDoNothing({ target: profiles.id });
+
+              await db
+                .insert(userRoles)
+                .values({ user_id: verified.userId, role: "customer" })
+                .onConflictDoNothing();
+
+              const token = signSessionToken({
+                uid: verified.userId,
+                email,
+                name: displayName,
+                appId,
+              });
+
+              return jsonResponse(
+                200,
+                {
+                  ok: true,
+                  isNew: true,
+                  user: {
+                    uid: verified.userId,
+                    email,
+                    displayName,
+                    appId,
+                    roles: ["customer"],
+                  },
+                  token,
+                },
+                buildSessionSetCookieHeader(token),
+              );
+            }
+
+            let roleRows = await db
+              .select({ role: userRoles.role })
+              .from(userRoles)
+              .where(eq(userRoles.user_id, profile.id));
+            let roles = roleRows.map((r) => r.role);
+
+            if (roles.length === 0) {
+              await db
+                .insert(userRoles)
+                .values({ user_id: profile.id, role: "customer" })
+                .onConflictDoNothing();
+              roles = ["customer"];
+            }
+
+            const wrongKind = signInKindError(data.kind, roles);
+            if (wrongKind) {
+              return jsonResponse(403, { ok: false, errorKey: wrongKind });
+            }
+
+            const patch: Partial<typeof profiles.$inferInsert> = {};
+            if (!profile.app_id) patch.app_id = await generateUniqueAppId();
+            if (data.language && !profile.language) patch.language = data.language;
+            if (data.district && !profile.district) patch.district = data.district;
+            if (data.full_name && !profile.full_name) patch.full_name = data.full_name;
+            if (data.phone && !profile.phone) patch.phone = data.phone;
+            if (Object.keys(patch).length > 0) {
+              await db.update(profiles).set(patch).where(eq(profiles.id, profile.id));
+            }
+
+            const appId = patch.app_id ?? profile.app_id ?? "";
+            const displayName =
+              profile.full_name || data.full_name || verified.name || profile.company_name || "";
+            const resolvedEmail = profile.email ?? email;
+            const token = signSessionToken({
+              uid: profile.id,
+              email: resolvedEmail,
+              name: displayName,
+              appId,
+            });
+
+            return jsonResponse(
+              200,
+              {
+                ok: true,
+                isNew: false,
+                user: {
+                  uid: profile.id,
+                  email: resolvedEmail,
+                  displayName,
+                  appId,
+                  roles,
+                },
+                token,
+              },
+              buildSessionSetCookieHeader(token),
+            );
+          } catch (error) {
+            console.error("sync-firebase-oauth failed:", error);
+            return jsonResponse(500, { ok: false, errorKey: "err_oauth_server_sync" });
+          }
         }
 
         if (data.action === "sync-firebase-password") {
