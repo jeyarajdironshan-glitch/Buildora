@@ -9,12 +9,12 @@ declare global {
 
 function resolveDatabaseUrl(): string | undefined {
   const direct =
+    process.env.SUPABASE_DB_URL?.trim() ||
     process.env.DATABASE_URL?.trim() ||
     process.env.POSTGRES_URL?.trim() ||
     process.env.POSTGRES_PRISMA_URL?.trim() ||
     process.env.POSTGRES_URL_NON_POOLING?.trim() ||
-    process.env.NEON_DATABASE_URL?.trim() ||
-    process.env.SUPABASE_DB_URL?.trim();
+    process.env.NEON_DATABASE_URL?.trim();
   if (direct) return direct;
 
   for (const [key, val] of Object.entries(process.env)) {
@@ -29,7 +29,9 @@ function resolveDatabaseUrl(): string | undefined {
 function shouldUseSsl(connectionString?: string): boolean {
   if (process.env.SQL_SSL === "true") return true;
   if (process.env.SQL_SSL === "false" && !connectionString) return false;
-  if (!connectionString) return false;
+  if (!connectionString) {
+    return Boolean(process.env.POSTGRES_HOST && !process.env.SQL_HOST);
+  }
   if (/[?&]sslmode=disable\b/i.test(connectionString)) return false;
   if (/[?&]sslmode=(require|verify-ca|verify-full)/i.test(connectionString)) return true;
   try {
@@ -138,23 +140,26 @@ export const createPool = () => {
   if (!global._postgresPool) {
     const connectionString = resolveDatabaseUrl();
     const useSsl = shouldUseSsl(connectionString);
+    const poolMax = process.env.VERCEL ? 5 : 10;
 
     const rawPool = new Pool(
       connectionString
         ? {
             connectionString,
             ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
-            max: 10,
-            connectionTimeoutMillis: 15000,
+            max: poolMax,
+            idleTimeoutMillis: 20000,
+            connectionTimeoutMillis: 20000,
           }
         : {
-            host: process.env.SQL_HOST,
-            user: process.env.SQL_USER,
-            password: process.env.SQL_PASSWORD,
-            database: process.env.SQL_DB_NAME,
+            host: process.env.SQL_HOST || process.env.POSTGRES_HOST,
+            user: process.env.SQL_USER || process.env.POSTGRES_USER,
+            password: process.env.SQL_PASSWORD || process.env.POSTGRES_PASSWORD,
+            database: process.env.SQL_DB_NAME || process.env.POSTGRES_DATABASE,
             ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
-            max: 10,
-            connectionTimeoutMillis: 15000,
+            max: poolMax,
+            idleTimeoutMillis: 20000,
+            connectionTimeoutMillis: 20000,
           },
     );
 

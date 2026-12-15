@@ -7,8 +7,12 @@ export const Route = createFileRoute("/api/health")({
     handlers: {
       GET: async () => {
         const hasDbEnv = Boolean(
-          process.env.DATABASE_URL?.trim() ||
+          process.env.SUPABASE_DB_URL?.trim() ||
+            process.env.DATABASE_URL?.trim() ||
             process.env.POSTGRES_URL?.trim() ||
+            process.env.POSTGRES_PRISMA_URL?.trim() ||
+            process.env.POSTGRES_URL_NON_POOLING?.trim() ||
+            process.env.POSTGRES_HOST?.trim() ||
             process.env.SQL_HOST?.trim() ||
             Object.entries(process.env).some(
               ([k, v]) =>

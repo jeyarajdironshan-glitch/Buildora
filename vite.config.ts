@@ -15,12 +15,19 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 const fileEnv = loadEnv(process.env.NODE_ENV || "development", process.cwd(), "");
 for (const key of [
   "SUPABASE_URL",
+  "SUPABASE_DB_URL",
   "SUPABASE_PUBLISHABLE_KEY",
   "SUPABASE_SERVICE_ROLE_KEY",
   "SUPABASE_SECRET_KEY",
   "SUPABASE_JWKS_URL",
   "VITE_SUPABASE_URL",
   "VITE_SUPABASE_PUBLISHABLE_KEY",
+  "DATABASE_URL",
+  "POSTGRES_URL",
+  "POSTGRES_PRISMA_URL",
+  "POSTGRES_URL_NON_POOLING",
+  "SQL_SSL",
+  "AUTH_SESSION_SECRET",
 ]) {
   if (!process.env[key] && fileEnv[key]) {
     process.env[key] = fileEnv[key];
