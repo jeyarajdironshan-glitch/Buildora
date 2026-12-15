@@ -4,8 +4,11 @@ dist/
 .output/
 .nitro/
 .vercel/
+.tanstack/
+.aistudio/
 coverage/
 .DS_Store
 *.log
+*.tsbuildinfo
 .env*
 !.env.example
