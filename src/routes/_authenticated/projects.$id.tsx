@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
@@ -50,7 +50,7 @@ import { ApartmentProposal } from "@/components/app/ApartmentProposal";
 import { DesignStyleSelector } from "@/components/app/DesignStyleSelector";
 import { UdaCompliancePanel } from "@/components/app/UdaCompliancePanel";
 import { LiveArchitectDialog } from "@/components/app/LiveArchitectDialog";
-import { SitePlotMap, type PlotCoords } from "@/components/app/SitePlotMap";
+import { SitePlotMap, type NearbyPlacesSearchFn, type PlotCoords } from "@/components/app/SitePlotMap";
 import {
   applyDesignStyleToFinishes,
   DEFAULT_APARTMENT_DESIGN_STYLE,
@@ -323,6 +323,7 @@ function LandStep({ p, update, next }: StepProps) {
   const [mapsBusy, setMapsBusy] = useState(false);
   const [mapsResult, setMapsResult] = useState<{ summary: string; places: MapsGroundingPlace[] } | null>(null);
   const [pinnedCoords, setPinnedCoords] = useState<PlotCoords | null>(null);
+  const nearbyPlacesSearchRef = useRef<NearbyPlacesSearchFn | null>(null);
   const fetchMaps = useServerFn(researchSiteLocation);
   const uploadDocFn = useServerFn(uploadDocument);
   const updateProjFilesFn = useServerFn(updateProject);
@@ -369,6 +370,10 @@ function LandStep({ p, update, next }: StepProps) {
     }
   };
 
+  const handleRegisterPlacesSearch = useCallback((fn: NearbyPlacesSearchFn | null) => {
+    nearbyPlacesSearchRef.current = fn;
+  }, []);
+
   const loadSiteMaps = async () => {
     setMapsBusy(true);
     let coords: { latitude?: number; longitude?: number } = pinnedCoords
@@ -393,11 +398,22 @@ function LandStep({ p, update, next }: StepProps) {
           lang,
         },
       });
-      if (!res.ok) {
-        toast.error(res.error || t("ai_failed"));
-      } else {
+      if (res.ok) {
         setMapsResult({ summary: res.summary, places: res.places });
+        return;
       }
+      if (res.useClientPlacesFallback && nearbyPlacesSearchRef.current) {
+        const fallback = await nearbyPlacesSearchRef.current({
+          areaLabel: res.areaLabel,
+          coords: { lat: res.coordinates.latitude, lng: res.coordinates.longitude },
+          lang,
+        });
+        if (fallback.ok) {
+          setMapsResult({ summary: fallback.summary, places: fallback.places });
+          return;
+        }
+      }
+      toast.error(res.error || t("ai_failed"));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("ai_failed"));
     } finally {
@@ -488,6 +504,7 @@ function LandStep({ p, update, next }: StepProps) {
             setPinnedCoords(next);
             if (label) set({ location: label });
           }}
+          onRegisterPlacesSearch={handleRegisterPlacesSearch}
         />
         <Card className="grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -508,6 +525,11 @@ function LandStep({ p, update, next }: StepProps) {
                         {pl.title}
                         <ExternalLink className="size-3" />
                       </a>
+                      {(pl.category || pl.address) && (
+                        <p className="mt-0.5 text-muted-foreground">
+                          {[pl.category, pl.address].filter(Boolean).join(" · ")}
+                        </p>
+                      )}
                       {pl.reviewSnippets.map((snip, idx) => (
                         <p key={idx} className="mt-1 text-muted-foreground">"{snip}"</p>
                       ))}

@@ -292,7 +292,189 @@ export const researchSriLankaRates = createServerFn({ method: "POST" })
 export interface MapsGroundingPlace {
   title: string;
   uri: string;
+  address?: string;
+  category?: string;
   reviewSnippets: string[];
+}
+
+interface PlacesTextSearchResponse {
+  places?: Array<{
+    displayName?: { text?: string };
+    formattedAddress?: string;
+    googleMapsUri?: string;
+    primaryTypeDisplayName?: { text?: string };
+  }>;
+  error?: { code?: number; status?: string; message?: string };
+}
+
+function isQuotaError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  return msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED") || msg.includes("quota");
+}
+
+function extractPlacesFromInteraction(steps: unknown): MapsGroundingPlace[] {
+  const placesByUrl = new Map<string, MapsGroundingPlace>();
+  if (!Array.isArray(steps)) return [];
+
+  for (const rawStep of steps) {
+    const step = rawStep as {
+      type?: string;
+      result?: Array<{
+        places?: Array<{
+          name?: string;
+          url?: string;
+          review_snippets?: Array<{ text?: string } | string>;
+        }>;
+      }>;
+      content?: Array<{
+        type?: string;
+        annotations?: Array<{
+          type?: string;
+          name?: string;
+          title?: string;
+          url?: string;
+          review_snippets?: Array<{ text?: string } | string>;
+        }>;
+      }>;
+    };
+
+    if (step.type === "google_maps_result") {
+      for (const res of step.result ?? []) {
+        for (const place of res.places ?? []) {
+          if (!place.url || placesByUrl.has(place.url)) continue;
+          const snippets = (place.review_snippets ?? [])
+            .map((s) => (typeof s === "string" ? s : s.text ?? "").trim())
+            .filter(Boolean)
+            .slice(0, 2);
+          placesByUrl.set(place.url, {
+            title: place.name || "Google Maps Place",
+            uri: place.url,
+            reviewSnippets: snippets,
+          });
+        }
+      }
+    } else if (step.type === "model_output") {
+      for (const block of step.content ?? []) {
+        if (block.type !== "text") continue;
+        for (const ann of block.annotations ?? []) {
+          if (ann.type === "place_citation" && ann.url && !placesByUrl.has(ann.url)) {
+            const snippets = (ann.review_snippets ?? [])
+              .map((s) => (typeof s === "string" ? s : s.text ?? "").trim())
+              .filter(Boolean)
+              .slice(0, 2);
+            placesByUrl.set(ann.url, {
+              title: ann.name || "Google Maps Place",
+              uri: ann.url,
+              reviewSnippets: snippets,
+            });
+          } else if (ann.type === "url_citation" && ann.url && !placesByUrl.has(ann.url)) {
+            placesByUrl.set(ann.url, {
+              title: ann.title || "Google Maps Link",
+              uri: ann.url,
+              reviewSnippets: [],
+            });
+          }
+        }
+      }
+    }
+  }
+
+  return Array.from(placesByUrl.values());
+}
+
+async function searchNearbyViaPlacesApi(opts: {
+  apiKey: string;
+  areaLabel: string;
+  coords: { latitude: number; longitude: number };
+  lang: "en" | "si" | "ta";
+  customQuery?: string;
+}): Promise<
+  | { ok: true; places: MapsGroundingPlace[]; summary: string }
+  | { ok: false; quotaExceeded: boolean; referrerBlocked: boolean }
+> {
+  const queries = opts.customQuery?.trim()
+    ? [opts.customQuery.trim()]
+    : [
+        `building material hardware store near ${opts.areaLabel}`,
+        `land surveyor near ${opts.areaLabel}`,
+        `municipal council urban development office near ${opts.areaLabel}`,
+      ];
+
+  const placesByUrl = new Map<string, MapsGroundingPlace>();
+  let quotaExceeded = false;
+  let referrerBlocked = false;
+
+  const results = await Promise.all(
+    queries.map(async (textQuery) => {
+      try {
+        const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": opts.apiKey,
+            "X-Goog-FieldMask":
+              "places.displayName,places.formattedAddress,places.googleMapsUri,places.primaryTypeDisplayName",
+            "X-Goog-Maps-Solution-ID": "gmp_mcp_codeassist_v1_aistudio",
+          },
+          body: JSON.stringify({
+            textQuery,
+            pageSize: opts.customQuery?.trim() ? 6 : 3,
+            languageCode: opts.lang,
+            regionCode: "LK",
+            locationBias: {
+              circle: {
+                center: {
+                  latitude: opts.coords.latitude,
+                  longitude: opts.coords.longitude,
+                },
+                radius: 10000,
+              },
+            },
+          }),
+        });
+
+        if (res.status === 429) {
+          quotaExceeded = true;
+          return null;
+        }
+        if (res.status === 403 || res.status === 400) {
+          referrerBlocked = res.status === 403;
+          return null;
+        }
+        if (!res.ok) return null;
+        return (await res.json()) as PlacesTextSearchResponse;
+      } catch {
+        return null;
+      }
+    }),
+  );
+
+  for (const payload of results) {
+    for (const p of payload?.places ?? []) {
+      const uri = p.googleMapsUri?.trim();
+      if (!uri || placesByUrl.has(uri)) continue;
+      placesByUrl.set(uri, {
+        title: p.displayName?.text?.trim() || "Google Maps Place",
+        uri,
+        address: p.formattedAddress?.trim() || undefined,
+        category: p.primaryTypeDisplayName?.text?.trim() || undefined,
+        reviewSnippets: [],
+      });
+    }
+  }
+
+  const places = Array.from(placesByUrl.values());
+  if (places.length > 0) {
+    const summary =
+      opts.lang === "si"
+        ? `${opts.areaLabel} අවට Google Maps මගින් තහවුරු කළ ස්ථාන ${places.length}ක් හමුවිය.`
+        : opts.lang === "ta"
+          ? `${opts.areaLabel} அருகில் Google Maps இல் சரிபார்க்கப்பட்ட ${places.length} இடங்கள் கண்டறியப்பட்டன.`
+          : `Found ${places.length} verified nearby places on Google Maps around ${opts.areaLabel}.`;
+    return { ok: true, places, summary };
+  }
+
+  return { ok: false, quotaExceeded, referrerBlocked };
 }
 
 export const researchSiteLocation = createServerFn({ method: "POST" })
@@ -311,62 +493,87 @@ export const researchSiteLocation = createServerFn({ method: "POST" })
         .parse(d),
   )
   .handler(async ({ data }) => {
+    const coords =
+      data.latitude != null && data.longitude != null
+        ? { latitude: data.latitude, longitude: data.longitude }
+        : DISTRICT_COORDS[data.district] ?? DISTRICT_COORDS.Colombo;
+    const langName = data.lang === "si" ? "Sinhala" : data.lang === "ta" ? "Tamil" : "English";
+    const areaLabel = data.town?.trim() ? `${data.town.trim()}, ${data.district}, Sri Lanka` : `${data.district}, Sri Lanka`;
+    const focus = data.query?.trim()
+      ? data.query.trim()
+      : `Find nearby building material hardware stores, timber/tile showrooms, licensed land surveyors, and local municipal/UDA planning offices near ${areaLabel}.`;
+
     const ai = createGeminiClient();
-    if (!ai) return { ok: false as const, error: "Gemini API is not configured." };
-    try {
-      const coords =
-        data.latitude != null && data.longitude != null
-          ? { latitude: data.latitude, longitude: data.longitude }
-          : DISTRICT_COORDS[data.district] ?? DISTRICT_COORDS.Colombo;
-      const langName = data.lang === "si" ? "Sinhala" : data.lang === "ta" ? "Tamil" : "English";
-      const areaLabel = data.town?.trim() ? `${data.town.trim()}, ${data.district}, Sri Lanka` : `${data.district}, Sri Lanka`;
-      const focus = data.query?.trim()
-        ? data.query.trim()
-        : `Find nearby building material hardware stores, timber/tile showrooms, licensed land surveyors, and local municipal/UDA planning offices near ${areaLabel}.`;
+    let geminiQuotaExceeded = false;
 
-      const response = await ai.models.generateContent({
-        model: "gemini-4-hydrogen",
-        contents: `Answer in ${langName} for a Sri Lankan home builder planning on a plot in ${areaLabel}: ${focus}`,
-        config: {
-          tools: [{ googleMaps: {} }],
-          toolConfig: {
-            retrievalConfig: {
-              latLng: coords,
+    if (ai) {
+      try {
+        const interaction = await ai.interactions.create({
+          model: "gemini-helium",
+          input: `Answer in ${langName} for a Sri Lankan home builder planning on a plot in ${areaLabel}: ${focus}`,
+          tools: [
+            {
+              type: "google_maps",
+              latitude: coords.latitude,
+              longitude: coords.longitude,
             },
-          },
-        },
-      });
-
-      const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
-      const places: MapsGroundingPlace[] = [];
-      const seen = new Set<string>();
-      for (const chunk of chunks as Array<{
-        maps?: { uri?: string; title?: string; placeAnswerSources?: { reviewSnippets?: Array<{ text?: string }> } };
-      }>) {
-        const uri = chunk.maps?.uri;
-        if (!uri || seen.has(uri)) continue;
-        seen.add(uri);
-        const snippets = (chunk.maps?.placeAnswerSources?.reviewSnippets ?? [])
-          .map((s) => s.text?.trim() ?? "")
-          .filter(Boolean)
-          .slice(0, 2);
-        places.push({
-          title: chunk.maps?.title || "Google Maps Place",
-          uri,
-          reviewSnippets: snippets,
+          ],
+          store: false,
         });
-      }
 
-      return {
-        ok: true as const,
-        summary: (response.text ?? "").trim(),
-        places,
-        coordinates: coords,
-      };
-    } catch (e: unknown) {
-      console.error("researchSiteLocation failed", e);
-      return { ok: false as const, error: "Could not fetch Google Maps insights right now." };
+        const places = extractPlacesFromInteraction(interaction.steps);
+        const summary = (interaction.output_text ?? "").trim();
+        if (summary || places.length > 0) {
+          return {
+            ok: true as const,
+            summary,
+            places,
+            coordinates: coords,
+          };
+        }
+      } catch (e: unknown) {
+        geminiQuotaExceeded = isQuotaError(e);
+        console.error("researchSiteLocation gemini maps grounding failed", e);
+      }
     }
+
+    const mapsApiKey = (process.env["VITE_GOOGLE_MAPS_API_KEY"] || process.env["GOOGLE_MAPS_API_KEY"] || "").trim();
+    if (mapsApiKey) {
+      const placesRes = await searchNearbyViaPlacesApi({
+        apiKey: mapsApiKey,
+        areaLabel,
+        coords,
+        lang: data.lang,
+        customQuery: data.query,
+      });
+      if (placesRes.ok) {
+        return {
+          ok: true as const,
+          summary: placesRes.summary,
+          places: placesRes.places,
+          coordinates: coords,
+        };
+      }
+      return {
+        ok: false as const,
+        error: "Could not fetch Google Maps insights right now.",
+        quotaExceeded: placesRes.quotaExceeded,
+        useClientPlacesFallback: true as const,
+        coordinates: coords,
+        areaLabel,
+      };
+    }
+
+    return {
+      ok: false as const,
+      error: geminiQuotaExceeded
+        ? "Google Maps grounding quota reached right now. Please try again later."
+        : "Could not fetch Google Maps insights right now.",
+      quotaExceeded: geminiQuotaExceeded,
+      useClientPlacesFallback: true as const,
+      coordinates: coords,
+      areaLabel,
+    };
   });
 
 export const getMapsBrowserConfig = createServerFn({ method: "GET" })

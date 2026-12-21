@@ -14,7 +14,7 @@ import { LocateFixed, MapPin, Search } from "lucide-react";
 import { Component, createElement, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getMapsBrowserConfig } from "@/lib/ai.functions";
+import { getMapsBrowserConfig, type MapsGroundingPlace } from "@/lib/ai.functions";
 import { DISTRICT_COORDS } from "@/lib/buildora/company-review";
 import { useT } from "@/lib/i18n";
 
@@ -36,6 +36,13 @@ export interface PlotCoords {
   lat: number;
   lng: number;
 }
+
+export type NearbyPlacesSearchFn = (opts: {
+  areaLabel: string;
+  coords: PlotCoords;
+  lang: "en" | "si" | "ta";
+  query?: string;
+}) => Promise<{ ok: true; summary: string; places: MapsGroundingPlace[] } | { ok: false }>;
 
 const ATTRIBUTION_IDS = ["gmp_mcp_codeassist_v1_aistudio"];
 
@@ -63,12 +70,15 @@ function PlaceSearchBar({
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<google.maps.places.AutocompleteSuggestion[]>([]);
   const sessionTokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
+  const lastFetchedKeyRef = useRef("");
 
   useEffect(() => {
-    if (!placesLib || !query.trim()) {
+    const trimmed = query.trim();
+    if (!placesLib || !trimmed) {
       setSuggestions([]);
       return;
     }
+    if (lastFetchedKeyRef.current === trimmed) return;
 
     let cancelled = false;
     const handle = window.setTimeout(async () => {
@@ -77,18 +87,22 @@ function PlaceSearchBar({
           sessionTokenRef.current = new placesLib.AutocompleteSessionToken();
         }
         const res = await placesLib.AutocompleteSuggestion.fetchAutocompleteSuggestions({
-          input: query.trim(),
+          input: trimmed,
           sessionToken: sessionTokenRef.current,
           includedRegionCodes: ["lk"],
         });
         if (!cancelled) {
+          lastFetchedKeyRef.current = trimmed;
           setSuggestions(res.suggestions ?? []);
         }
       } catch (err) {
+        if (!cancelled) {
+          lastFetchedKeyRef.current = trimmed;
+          setSuggestions([]);
+        }
         triggerQuotaBannerIfRelevant(err);
-        if (!cancelled) setSuggestions([]);
       }
-    }, 260);
+    }, 300);
 
     return () => {
       cancelled = true;
@@ -163,12 +177,95 @@ function PlaceSearchBar({
   );
 }
 
+function PlacesSearchRegistrar({
+  onRegisterPlacesSearch,
+}: {
+  onRegisterPlacesSearch?: (fn: NearbyPlacesSearchFn | null) => void;
+}) {
+  const placesLib = useMapsLibrary("places");
+  const registerRef = useRef(onRegisterPlacesSearch);
+  registerRef.current = onRegisterPlacesSearch;
+
+  useEffect(() => {
+    const register = registerRef.current;
+    if (!register) return;
+    if (!placesLib) {
+      register(null);
+      return;
+    }
+
+    const searchFn: NearbyPlacesSearchFn = async ({ areaLabel, coords, lang, query }) => {
+      const queries = query?.trim()
+        ? [query.trim()]
+        : [
+            `building material hardware store near ${areaLabel}`,
+            `land surveyor near ${areaLabel}`,
+            `municipal council urban development office near ${areaLabel}`,
+          ];
+
+      const seen = new Set<string>();
+      const collected: MapsGroundingPlace[] = [];
+
+      const responses = await Promise.all(
+        queries.map(async (textQuery) => {
+          try {
+            return await placesLib.Place.searchByText({
+              textQuery,
+              fields: ["displayName", "formattedAddress", "googleMapsURI", "primaryTypeDisplayName"],
+              locationBias: { lat: coords.lat, lng: coords.lng },
+              maxResultCount: query?.trim() ? 6 : 3,
+              language: lang,
+              region: "LK",
+            });
+          } catch (err) {
+            triggerQuotaBannerIfRelevant(err);
+            return null;
+          }
+        }),
+      );
+
+      for (const res of responses) {
+        for (const p of res?.places ?? []) {
+          const uri = p.googleMapsURI?.trim();
+          if (!uri || seen.has(uri)) continue;
+          seen.add(uri);
+          collected.push({
+            title: p.displayName?.trim() || "Google Maps Place",
+            uri,
+            address: p.formattedAddress?.trim() || undefined,
+            category: p.primaryTypeDisplayName?.trim() || undefined,
+            reviewSnippets: [],
+          });
+        }
+      }
+
+      if (collected.length === 0) return { ok: false };
+
+      const summary =
+        lang === "si"
+          ? `${areaLabel} අවට Google Maps මගින් තහවුරු කළ ස්ථාන ${collected.length}ක් හමුවිය.`
+          : lang === "ta"
+            ? `${areaLabel} அருகில் Google Maps இல் சரிபார்க்கப்பட்ட ${collected.length} இடங்கள் கண்டறியப்பட்டன.`
+            : `Found ${collected.length} verified nearby places on Google Maps around ${areaLabel}.`;
+
+      return { ok: true, summary, places: collected };
+    };
+
+    register(searchFn);
+    return () => register(null);
+  }, [placesLib]);
+
+  return null;
+}
+
 function PlotMapCanvas({
   coords,
   onMovePin,
+  onRegisterPlacesSearch,
 }: {
   coords: PlotCoords;
   onMovePin: (next: PlotCoords, label?: string) => void;
+  onRegisterPlacesSearch?: (fn: NearbyPlacesSearchFn | null) => void;
 }) {
   const { t } = useT();
   const status = useApiLoadingStatus();
@@ -182,9 +279,9 @@ function PlotMapCanvas({
 
   useEffect(() => {
     if (map) {
-      map.panTo(coords);
+      map.panTo({ lat: coords.lat, lng: coords.lng });
     }
-  }, [map, coords]);
+  }, [map, coords.lat, coords.lng]);
 
   if (status === APILoadingStatus.FAILED || status === APILoadingStatus.AUTH_FAILURE) {
     return (
@@ -196,6 +293,7 @@ function PlotMapCanvas({
 
   return (
     <div className="grid gap-2.5">
+      <PlacesSearchRegistrar onRegisterPlacesSearch={onRegisterPlacesSearch} />
       <PlaceSearchBar onSelectPlace={(next, label) => onMovePin(next, label)} />
       <div className="h-[280px] w-full overflow-hidden rounded-lg border">
         <GoogleMap
@@ -236,10 +334,12 @@ export function SitePlotMap({
   district,
   coords,
   onChangeCoords,
+  onRegisterPlacesSearch,
 }: {
   district: string;
   coords: PlotCoords | null;
   onChangeCoords: (next: PlotCoords, townLabel?: string) => void;
+  onRegisterPlacesSearch?: (fn: NearbyPlacesSearchFn | null) => void;
 }) {
   const { t, lang } = useT();
   const fetchConfig = useServerFn(getMapsBrowserConfig);
@@ -322,7 +422,11 @@ export function SitePlotMap({
             language={lang === "si" ? "si" : lang === "ta" ? "ta" : "en"}
             region="LK"
           >
-            <PlotMapCanvas coords={activeCoords} onMovePin={onChangeCoords} />
+            <PlotMapCanvas
+              coords={activeCoords}
+              onMovePin={onChangeCoords}
+              onRegisterPlacesSearch={onRegisterPlacesSearch}
+            />
           </APIProvider>
         </MapErrorBoundary>
       )}
