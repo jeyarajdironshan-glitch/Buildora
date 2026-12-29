@@ -27,7 +27,7 @@ export interface StoredTheme {
 }
 
 export const DEFAULT_THEME: StoredTheme = {
-  mode: "dark",
+  mode: "light",
   palette: "verdigris",
 };
 
@@ -35,7 +35,7 @@ export function normalizeStoredTheme(raw: string | null): StoredTheme {
   if (!raw) return DEFAULT_THEME;
   try {
     const parsed = JSON.parse(raw) as Partial<StoredTheme>;
-    const mode: ThemeMode = parsed.mode === "light" ? "light" : "dark";
+    const mode: ThemeMode = parsed.mode === "dark" ? "dark" : "light";
     const palette: ThemePalette =
       parsed.palette && VALID_PALETTES.has(parsed.palette) ? parsed.palette : "verdigris";
     return { mode, palette };

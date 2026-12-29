@@ -10,8 +10,8 @@ import {
 } from "./theme";
 
 describe("theme mode and color palettes", () => {
-  it("defaults to dark mode with verdigris architectural palette", () => {
-    expect(DEFAULT_THEME).toEqual({ mode: "dark", palette: "verdigris" });
+  it("defaults to light mode with verdigris architectural palette", () => {
+    expect(DEFAULT_THEME).toEqual({ mode: "light", palette: "verdigris" });
     expect(normalizeStoredTheme(null)).toEqual(DEFAULT_THEME);
     expect(normalizeStoredTheme("{bad json")).toEqual(DEFAULT_THEME);
   });

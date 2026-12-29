@@ -128,11 +128,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
-const THEME_INIT_SCRIPT = `(function(){try{var d=document.documentElement;var raw=localStorage.getItem('buildora.theme');var t=raw?JSON.parse(raw):null;var m=t&&t.mode==='light'?'light':'dark';var p=t&&/^(verdigris|terracotta|cobalt|copper)$/.test(t.palette)?t.palette:'verdigris';d.classList.toggle('dark',m==='dark');d.setAttribute('data-palette',p);}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var d=document.documentElement;var raw=localStorage.getItem('buildora.theme');var t=raw?JSON.parse(raw):null;var m=t&&t.mode==='dark'?'dark':'light';var p=t&&/^(verdigris|terracotta|cobalt|copper)$/.test(t.palette)?t.palette:'verdigris';d.classList.toggle('dark',m==='dark');d.setAttribute('data-palette',p);}catch(e){}})();`;
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark" data-palette="verdigris" suppressHydrationWarning>
+    <html lang="en" data-palette="verdigris" suppressHydrationWarning>
       <head>
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
