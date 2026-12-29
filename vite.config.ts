@@ -106,6 +106,19 @@ export default defineConfig({
     },
     plugins: [liveApiWsPlugin(), r3fStripTsdSourcePlugin()],
     optimizeDeps: {
+      exclude: [
+        "@ai-sdk/openai",
+        "@google/genai",
+        "@tanstack/router-core/ssr/server",
+        "ai",
+        "drizzle-orm",
+        "drizzle-orm/node-postgres",
+        "drizzle-orm/pg-core",
+        "firebase-admin/app",
+        "firebase-admin/auth",
+        "h3-v2",
+        "pg",
+      ],
       include: [
         "react",
         "react-dom",
