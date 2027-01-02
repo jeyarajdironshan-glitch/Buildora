@@ -46,7 +46,7 @@ function Index() {
   const { t } = useT();
   const [walkthroughStep, setWalkthroughStep] = useState(0);
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-clip">
       <section className="relative min-h-[85svh] overflow-hidden sm:min-h-[92vh]">
         <img src={hero} alt="Modern tropical two-storey house in Sri Lanka" width={1600} height={1008} className="animate-hero-drift absolute inset-0 size-full object-cover" />
         <div className="absolute inset-0 bg-hero-overlay" />

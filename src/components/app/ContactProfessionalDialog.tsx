@@ -56,10 +56,11 @@ export function ContactProfessionalDialog({
       setEmail((prev) => prev || user.email || "");
     }
     const raf = window.requestAnimationFrame(() => {
-      if (typeof window !== "undefined" && window.innerWidth >= 640 && focusInquiry) {
-        nameInputRef.current?.focus();
-      } else if (contentRef.current) {
+      if (contentRef.current) {
         contentRef.current.scrollTop = 0;
+      }
+      if (typeof window !== "undefined" && window.innerWidth >= 640 && focusInquiry) {
+        nameInputRef.current?.focus({ preventScroll: true });
       }
     });
     return () => window.cancelAnimationFrame(raf);
