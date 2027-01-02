@@ -385,17 +385,23 @@ export function SitePlotMap({
   };
 
   return (
-    <div className="grid gap-3 rounded-xl border bg-card p-4 shadow-soft">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="flex items-center gap-2 text-sm font-bold">
-            <MapPin className="size-4 text-primary" />
-            {t("map_picker_title")}
+    <div className="grid min-w-0 gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-soft">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="flex min-w-0 items-start gap-2 break-words text-sm font-bold leading-snug">
+            <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
+            <span className="min-w-0">{t("map_picker_title")}</span>
           </h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">{t("map_picker_hint")}</p>
+          <p className="mt-0.5 break-words text-xs text-muted-foreground">{t("map_picker_hint")}</p>
         </div>
-        <Button type="button" size="sm" variant="outline" onClick={locateMe}>
-          <LocateFixed className="size-3.5" />
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={locateMe}
+          className="h-auto min-h-8 w-full max-w-full whitespace-normal py-1.5 text-center leading-snug sm:w-auto sm:whitespace-nowrap"
+        >
+          <LocateFixed className="size-3.5 shrink-0" />
           {t("map_use_my_location")}
         </Button>
       </div>
@@ -431,7 +437,7 @@ export function SitePlotMap({
         </MapErrorBoundary>
       )}
 
-      <p className="font-mono text-[11px] text-muted-foreground">
+      <p className="break-all font-mono text-[11px] text-muted-foreground">
         {t("map_coords_label", {
           lat: activeCoords.lat.toFixed(5),
           lng: activeCoords.lng.toFixed(5),

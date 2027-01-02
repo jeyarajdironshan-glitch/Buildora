@@ -31,7 +31,7 @@ export function UdaCompliancePanel({
     : report.checks;
 
   return (
-    <div className="grid min-w-0 gap-3 rounded-xl border bg-card p-4 shadow-soft sm:p-5" data-testid="uda-compliance-panel">
+    <div className="grid min-w-0 gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-soft sm:p-5" data-testid="uda-compliance-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {report.isApartmentRuleSet ? (
@@ -124,17 +124,17 @@ export function UdaCompliancePanel({
       {/* Individual Check Rows */}
       <div className="grid gap-1.5">
         {visibleChecks.map((c) => (
-          <div key={c.id} className="flex items-start justify-between gap-2 rounded-lg border bg-background px-2.5 py-2 text-xs">
+          <div key={c.id} className="flex flex-col gap-1.5 rounded-lg border bg-background px-2.5 py-2 text-xs sm:flex-row sm:items-start sm:justify-between sm:gap-2">
             <div className="flex min-w-0 items-start gap-2">
               {statusIcon(c.status)}
               <div className="min-w-0">
                 <div className="break-words font-semibold text-foreground">{t(`uda_chk_${c.id}` as MsgKey)}</div>
-                <div className="text-[11px] text-muted-foreground">{c.ruleRef}</div>
+                <div className="break-words text-[11px] text-muted-foreground">{c.ruleRef}</div>
               </div>
             </div>
-            <div className="shrink-0 text-right font-mono">
-              <div className="font-semibold text-foreground">{c.actual}</div>
-              <div className="text-[10px] text-muted-foreground">{c.required}</div>
+            <div className="min-w-0 pl-6 font-mono sm:max-w-[45%] sm:shrink-0 sm:pl-0 sm:text-right">
+              <div className="break-words font-semibold text-foreground">{c.actual}</div>
+              <div className="break-words text-[10px] text-muted-foreground">{c.required}</div>
             </div>
           </div>
         ))}

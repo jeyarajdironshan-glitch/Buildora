@@ -13,10 +13,11 @@ coverage/
 .env*
 !.env.example
 
-# Prevent uploaded reference screenshots, reports, and videos from being committed
+# Prevent screenshots, reports, videos, and generated QR images from being committed
+*.pdf
+*.mp4
+*.webm
+public/qr-buildora-*.png
 public/assets/aistudio/UNIQORA_*
 public/assets/aistudio/Screenshot_*
 public/assets/aistudio/WhatsApp*
-public/assets/aistudio/*.pdf
-public/assets/aistudio/*.mp4
-public/assets/aistudio/*.webm

@@ -29,12 +29,6 @@ jobs:
       - name: Install dependencies
         run: npm install --legacy-peer-deps
 
-      - name: Typecheck
-        run: npm run lint
-
-      - name: Run tests
-        run: npm test
-
       - name: Verify Vercel production build
         if: env.VERCEL_TOKEN == '' || env.VERCEL_ORG_ID == '' || env.VERCEL_PROJECT_ID == ''
         run: NITRO_PRESET=vercel npm run build
@@ -55,6 +49,12 @@ jobs:
           else
             vercel build --token="$VERCEL_TOKEN"
           fi
+
+      - name: Typecheck
+        run: npm run lint
+
+      - name: Run tests
+        run: npm test
 
       - name: Deploy to Vercel
         if: env.VERCEL_TOKEN != '' && env.VERCEL_ORG_ID != '' && env.VERCEL_PROJECT_ID != ''

@@ -230,15 +230,15 @@ export function SiteFooter() {
 
 export function PublicPage({ title, kicker, children }: { title: string; kicker?: string; children: ReactNode }) {
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-clip">
       <SiteHeader />
       <section className="blueprint-grid border-b">
         <div className="mx-auto max-w-4xl px-4 py-12 animate-rise sm:px-5 sm:py-16">
           {kicker && <p className="font-mono text-xs uppercase tracking-widest text-primary">{kicker}</p>}
-          <h1 className="mt-2 text-3xl font-extrabold sm:text-4xl md:text-5xl">{title}</h1>
+          <h1 className="mt-2 break-words text-3xl font-extrabold sm:text-4xl md:text-5xl">{title}</h1>
         </div>
       </section>
-      <main className="mx-auto max-w-4xl px-4 py-10 sm:px-5 sm:py-14">{children}</main>
+      <main className="mx-auto max-w-4xl min-w-0 px-4 py-10 sm:px-5 sm:py-14">{children}</main>
       <SiteFooter />
     </div>
   );

@@ -27,8 +27,8 @@ function CompaniesPage() {
         <p>{t("cp3")}</p>
       </div>
       <div className="mt-8 flex flex-wrap gap-3">
-        <Button asChild size="lg"><Link to="/auth" search={{ mode: "signup", kind: "company" }}>{t("cp_cta")}</Link></Button>
-        <Button asChild size="lg" variant="outline"><Link to="/directory">{t("dir_browse_cta")}</Link></Button>
+        <Button asChild size="lg" className="w-full sm:w-auto"><Link to="/auth" search={{ mode: "signup", kind: "company" }}>{t("cp_cta")}</Link></Button>
+        <Button asChild size="lg" variant="outline" className="w-full sm:w-auto"><Link to="/directory">{t("dir_browse_cta")}</Link></Button>
       </div>
     </PublicPage>
   );

@@ -242,16 +242,16 @@ function Workspace() {
       title={p.name}
       subtitle={<span className="flex items-center gap-2"><Link to="/dashboard" className="inline-flex items-center gap-1 hover:text-foreground"><ArrowLeft className="size-3" /> {t("projects")}</Link><Badge variant="secondary">{p.status === "draft" || p.status === "published" ? t(`status_${p.status}` as MsgKey) : p.status}</Badge></span>}
       actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={async () => (await save()) && toast.success(t("saved"))} variant={dirty ? "default" : "outline"}><Save /> {dirty ? t("save_changes") : t("saved")}</Button>
-          <Button variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setConfirmDelete(true)}><Trash2 /> {t("delete_project")}</Button>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <Button className="h-auto min-h-9 max-w-full flex-1 whitespace-normal py-2 text-center leading-snug sm:flex-none sm:whitespace-nowrap" onClick={async () => (await save()) && toast.success(t("saved"))} variant={dirty ? "default" : "outline"}><Save /> {dirty ? t("save_changes") : t("saved")}</Button>
+          <Button variant="outline" className="h-auto min-h-9 max-w-full flex-1 whitespace-normal py-2 text-center leading-snug text-destructive hover:bg-destructive/10 hover:text-destructive sm:flex-none sm:whitespace-nowrap" onClick={() => setConfirmDelete(true)}><Trash2 /> {t("delete_project")}</Button>
         </div>
       }
     >
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 p-1 sm:w-auto sm:inline-flex">
+      <Tabs value={tab} onValueChange={setTab} className="min-w-0">
+        <TabsList className="flex h-auto w-full max-w-full flex-wrap justify-start gap-1 p-1 sm:inline-flex sm:w-auto">
           {(["land", "req", "plans", "edit", "3d", "cost", "publish"] as const).map((v) => [v, t(`tab_${v}` as MsgKey)]).map(([v, l]) => (
-            <TabsTrigger key={v} value={v} className="px-2.5 py-1.5 text-xs sm:px-3 sm:text-sm" disabled={["edit", "3d", "cost", "publish"].includes(v) && !plan}>{l}</TabsTrigger>
+            <TabsTrigger key={v} value={v} className="max-w-full whitespace-normal px-2.5 py-1.5 text-center text-xs leading-tight sm:whitespace-nowrap sm:px-3 sm:text-sm" disabled={["edit", "3d", "cost", "publish"].includes(v) && !plan}>{l}</TabsTrigger>
           ))}
         </TabsList>
         <TabsContent value="land" className="mt-6"><LandStep p={p} update={update} next={() => setTab("req")} /></TabsContent>
@@ -422,8 +422,8 @@ function LandStep({ p, update, next }: StepProps) {
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr]">
-      <Card className="grid gap-4">
+    <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <Card className="grid gap-4 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold">{t("land_info")}</h2>
           <div className="flex rounded-md border p-0.5 text-xs">
@@ -454,8 +454,8 @@ function LandStep({ p, update, next }: StepProps) {
         <F label={t("soil")}><Input value={land.soil} onChange={(e) => set({ soil: e.target.value })} placeholder={t("soil_ph")} /></F>
         <F label={t("existing")}><Input value={land.existingStructures} onChange={(e) => set({ existingStructures: e.target.value })} /></F>
         <F label={t("restrictions")}><Textarea value={land.restrictions} onChange={(e) => set({ restrictions: e.target.value })} placeholder={t("restrictions_ph")} /></F>
-        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-sm hover:bg-accent">
-          <Upload className="size-4" /> {uploading ? t("uploading") : t("upload_site")}
+        <label className="flex cursor-pointer flex-wrap items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-center text-sm hover:bg-accent">
+          <Upload className="size-4 shrink-0" /> <span className="min-w-0 break-words">{uploading ? t("uploading") : t("upload_site")}</span>
           <input type="file" multiple accept=".pdf,image/*" className="hidden" disabled={uploading} onChange={(e) => e.target.files && upload(e.target.files)} />
         </label>
         {(p.files ?? []).length > 0 && <p className="text-xs text-muted-foreground">{t("files_attached", { n: p.files.length })}</p>}
@@ -506,32 +506,32 @@ function LandStep({ p, update, next }: StepProps) {
           }}
           onRegisterPlacesSearch={handleRegisterPlacesSearch}
         />
-        <Card className="grid gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-sm font-bold"><MapPin className="size-4 text-primary" /> {t("maps_grounding_title")}</h3>
-            <Button size="sm" variant="outline" onClick={loadSiteMaps} disabled={mapsBusy}>
-              <MapPin className="size-3.5" />
+        <Card className="grid gap-3 overflow-hidden">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <h3 className="flex min-w-0 items-start gap-2 break-words text-sm font-bold leading-snug"><MapPin className="mt-0.5 size-4 shrink-0 text-primary" /> <span className="min-w-0">{t("maps_grounding_title")}</span></h3>
+            <Button size="sm" variant="outline" className="h-auto min-h-8 w-full max-w-full whitespace-normal py-2 text-center leading-snug sm:w-auto sm:whitespace-nowrap" onClick={loadSiteMaps} disabled={mapsBusy}>
+              <MapPin className="size-3.5 shrink-0" />
               {mapsBusy ? t("maps_grounding_loading") : t("maps_grounding_btn")}
             </Button>
           </div>
           {mapsResult && (
-            <div className="grid gap-2.5 border-t pt-3 text-sm">
-              {mapsResult.summary && <p className="whitespace-pre-line text-xs leading-relaxed text-muted-foreground">{mapsResult.summary}</p>}
+            <div className="grid min-w-0 gap-2.5 border-t pt-3 text-sm">
+              {mapsResult.summary && <p className="whitespace-pre-line break-words text-xs leading-relaxed text-muted-foreground">{mapsResult.summary}</p>}
               {mapsResult.places.length > 0 && (
-                <div className="grid gap-2">
+                <div className="grid min-w-0 gap-2">
                   {mapsResult.places.map((pl) => (
-                    <div key={pl.uri} className="rounded-lg border bg-muted/30 p-2.5 text-xs">
-                      <a href={pl.uri} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline">
-                        {pl.title}
-                        <ExternalLink className="size-3" />
+                    <div key={pl.uri} className="min-w-0 rounded-lg border bg-muted/30 p-2.5 text-xs">
+                      <a href={pl.uri} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-start gap-1.5 break-words font-semibold text-primary hover:underline">
+                        <span className="min-w-0">{pl.title}</span>
+                        <ExternalLink className="mt-0.5 size-3 shrink-0" />
                       </a>
                       {(pl.category || pl.address) && (
-                        <p className="mt-0.5 text-muted-foreground">
+                        <p className="mt-0.5 break-words text-muted-foreground">
                           {[pl.category, pl.address].filter(Boolean).join(" · ")}
                         </p>
                       )}
                       {pl.reviewSnippets.map((snip, idx) => (
-                        <p key={idx} className="mt-1 text-muted-foreground">"{snip}"</p>
+                        <p key={idx} className="mt-1 break-words text-muted-foreground">"{snip}"</p>
                       ))}
                     </div>
                   ))}
@@ -540,7 +540,7 @@ function LandStep({ p, update, next }: StepProps) {
             </div>
           )}
         </Card>
-        <Button size="lg" onClick={next} disabled={!(land.width > 0 && land.length > 0)}>{t("continue_req")}</Button>
+        <Button size="lg" className="h-auto min-h-10 w-full max-w-full whitespace-normal px-4 py-2.5 text-center leading-snug" onClick={next} disabled={!(land.width > 0 && land.length > 0)}>{t("continue_req")}</Button>
       </div>
     </div>
   );
@@ -875,8 +875,8 @@ function ReqStep({ p, update, next }: StepProps) {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-        <div className="grid content-start gap-6">
+      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="grid min-w-0 content-start gap-6">
           <Card className="bg-emerald-soft">
             <h2 className="flex items-center gap-2 text-lg font-bold">
               <Sparkles className="size-5 text-primary" /> {isApartment ? t("describe_apt") : t("describe_home")}
@@ -1185,7 +1185,7 @@ function ReqStep({ p, update, next }: StepProps) {
             ))}
             <F label={t("privacy")}><Sel ariaLabel={t("privacy")} value={r.privacy} onChange={(v) => set({ privacy: v as Requirements["privacy"] })} options={[["low", t("lvl_low")], ["medium", t("lvl_medium")], ["high", t("lvl_high")]]} /></F>
           </Card>
-          <Button size="lg" onClick={next}><Sparkles /> {isApartment ? t("generate_apt_plans") : t("generate_plans")}</Button>
+          <Button size="lg" className="h-auto min-h-10 w-full max-w-full whitespace-normal px-4 py-2.5 text-center leading-snug" onClick={next}><Sparkles className="shrink-0" /> {isApartment ? t("generate_apt_plans") : t("generate_plans")}</Button>
         </div>
       </div>
     </div>
@@ -1385,7 +1385,7 @@ function EditStep({ p, plan, update, next }: StepProps & { plan: Plan; next: () 
     setRooms([...plan.rooms, r]); setSel(r.id);
   };
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+    <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
       <Card className="p-3 sm:p-3">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {viewMode === "2d" && (
@@ -1596,7 +1596,7 @@ function CostStep({ est, p, plan, update }: { est: ReturnType<typeof estimate>; 
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card className="overflow-x-auto p-0 sm:p-0">
           <Table>
             <TableHeader><TableRow><TableHead>{t("item")}</TableHead><TableHead className="text-right">{t("qty")}</TableHead><TableHead className="text-right">{t("rate")}</TableHead><TableHead className="text-right">{t("amount")}</TableHead></TableRow></TableHeader>
@@ -1748,7 +1748,7 @@ function PublishStep({
         </div>
       </div>
       {!quotes?.length ? <p className="text-sm text-muted-foreground">{t("no_quotes")}</p> : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
           {quotes.map((q) => {
             const details = decodeQuoteDetails(q.notes);
             const companyName = q.company?.company_name ?? t("company_fallback");
