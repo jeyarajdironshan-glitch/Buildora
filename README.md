@@ -83,7 +83,7 @@ Tables are bootstrapped automatically on first database connection (or you can a
 
 ### Prerequisites
 
-- **Node.js 22.x**
+- **Node.js 24.12+ (or 26.x)**
 - **npm**
 - A PostgreSQL database (local or hosted)
 - A Firebase project configured for Authentication

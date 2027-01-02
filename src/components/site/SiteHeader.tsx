@@ -22,7 +22,7 @@ const NAV = [
 
 export function Logo({ light }: { light?: boolean }) {
   return (
-    <Link to="/" className="group flex min-w-0 items-center gap-2 whitespace-nowrap shrink-0 sm:gap-2.5">
+    <Link to="/" className="group flex min-w-0 items-center gap-1.5 whitespace-nowrap shrink-0 sm:gap-2.5">
       <motion.span
         whileHover={{ scale: 1.06, rotate: -2 }}
         whileTap={{ scale: 0.96 }}
@@ -67,7 +67,7 @@ export function Logo({ light }: { light?: boolean }) {
         initial={{ opacity: 0.92, x: -4 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-        className="relative inline-flex items-baseline font-brand text-base font-extrabold tracking-[0.04em] sm:text-[1.22rem] sm:tracking-[0.06em]"
+        className="relative inline-flex items-baseline font-brand text-[0.8125rem] font-extrabold tracking-[0.02em] sm:text-[1.22rem] sm:tracking-[0.06em]"
       >
         <span className={cn(light ? "text-navy-foreground" : "text-foreground")}>BUILD</span>
         <span className="brand-wordmark-accent">ORA</span>
@@ -100,8 +100,8 @@ export function SiteHeader({ overlay }: { overlay?: boolean }) {
     navigate({ to: "/auth", replace: true });
   };
   return (
-    <header className={cn("z-40 w-full transition-colors", overlay ? "absolute inset-x-0 top-0" : "sticky top-0 border-b bg-background/85 backdrop-blur")}>
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3.5 sm:gap-4 sm:px-5">
+    <header className={cn("z-40 w-full overflow-x-clip transition-colors", overlay ? "absolute inset-x-0 top-0" : "sticky top-0 border-b bg-background/85 backdrop-blur")}>
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-5">
         <Logo light={overlay} />
         <nav className="hidden items-center gap-6 lg:flex">
           {NAV.map((n) => (
@@ -134,7 +134,7 @@ export function SiteHeader({ overlay }: { overlay?: boolean }) {
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 lg:hidden">
-          {showThemeSwitcher && <ThemeSwitcher overlay={overlay} />}
+          {showThemeSwitcher && <ThemeSwitcher overlay={overlay} className="hidden sm:inline-flex" />}
           <LanguageSwitcher overlay={overlay} compactOnMobile />
           <button
             type="button"
@@ -170,6 +170,12 @@ export function SiteHeader({ overlay }: { overlay?: boolean }) {
                   {t(n.key)}
                 </Link>
               ))}
+              {showThemeSwitcher && (
+                <div className="mt-2 flex items-center justify-between border-t pt-3 sm:hidden">
+                  <span className="text-sm font-medium text-muted-foreground">{t("theme_label")}</span>
+                  <ThemeSwitcher />
+                </div>
+              )}
               <div className="mt-2 flex flex-col gap-2 border-t pt-3">
                 {user ? (
                   <>
